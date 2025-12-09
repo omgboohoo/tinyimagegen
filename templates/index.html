@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiny Stable Diffusion - Web Interface</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000000;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .settings-bar {
+            margin-top: 20px;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .settings-controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        .settings-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .settings-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .settings-info {
+            text-align: center;
+            font-size: 12px;
+            opacity: 0.8;
+            color: white;
+        }
+
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+            align-items: stretch;
+        }
+
+        .control-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+            height: 115vh;
+        }
+
+        .results-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            position: relative;
+            height: 115vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Custom scrollbar for results content */
+        .results-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .results-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .results-content::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        .results-content::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        .results-header {
+            background: white;
+            padding: 15px 0;
+            margin: 0;
+            border-bottom: 2px solid #e1e5e9;
+            border-radius: 15px 15px 0 0;
+        }
+
+        .results-content {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            min-height: 0;
+        }
+
+        .results-header h2 {
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            border: none;
+        }
+
+        .control-header {
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 100;
+            padding: 15px 0;
+            margin: 0 0 20px 0;
+            border-bottom: 2px solid #e1e5e9;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 15px 15px 0 0;
+        }
+
+        .control-header h2 {
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            border: none;
+        }
+
+        .form-content {
+            padding: 25px;
+        }
+
+        .scroll-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #666;
+            font-size: 12px;
+            background: #f8f9fa;
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid #e1e5e9;
+            margin: 10px 25px;
+        }
+
+        .scroll-arrow {
+            animation: bounce 2s infinite;
+            font-size: 14px;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-3px);
+            }
+            60% {
+                transform: translateY(-2px);
+            }
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #e1e5e9;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .slider-value {
+            min-width: 60px;
+            text-align: center;
+            font-weight: 600;
+            color: #667eea;
+            background: #f8f9fa;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 45px 25px 25px 25px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 25px;
+        }
+
+        .result-item {
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #f8f9fa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .result-image {
+            width: 200px;
+            height: 200px;
+            object-fit: cover;
+            background: #f0f0f0;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            border-radius: 8px;
+        }
+
+        .result-image:hover {
+            transform: scale(1.02);
+        }
+
+        .result-info {
+            padding: 15px;
+        }
+
+        .result-filename {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .result-details {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.4;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px 25px;
+            border-radius: 8px;
+            margin: 10px 25px;
+            border: 1px solid #fcc;
+        }
+
+        .success {
+            background: #efe;
+            color: #363;
+            padding: 15px 25px;
+            border-radius: 8px;
+            margin: 10px 25px;
+            border: 1px solid #cfc;
+        }
+
+        .settings-preview {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        .settings-preview h4 {
+            margin-bottom: 10px;
+            color: #555;
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .setting-label {
+            color: #666;
+        }
+
+        .setting-value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        /* Fullscreen Image Modal */
+        .image-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .image-modal-content {
+            margin: auto;
+            display: block;
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            animation: zoomIn 0.3s ease;
+        }
+
+        .image-modal-close {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1001;
+        }
+
+        .image-modal-close:hover {
+            color: #bbb;
+        }
+
+        .image-modal-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 8px;
+            max-width: 400px;
+        }
+
+        .image-modal-filename {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .image-modal-details {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* Progress indicator for individual images */
+        .image-progress {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            width: 100%;
+            background: #f8f9fa;
+            border: 2px dashed #e1e5e9;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .image-progress .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+        }
+
+        .image-progress-text {
+            margin-left: 15px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .container {
+                padding: 10px;
+            }
+
+            .control-panel {
+                height: 95vh;
+            }
+
+            .results-panel {
+                padding: 0;
+                height: 95vh;
+            }
+
+            .results-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .scroll-indicator {
+                align-self: center;
+            }
+
+            .modal-content {
+                max-width: 95%;
+                max-height: 95%;
+            }
+
+            .modal-close {
+                top: 10px;
+                right: 20px;
+                font-size: 30px;
+            }
+
+            .modal-info {
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 Tiny Stable Diffusion</h1>
+            <p>Generate AI images with customizable parameters</p>
+            
+            <div class="settings-bar">
+                <div class="settings-controls">
+                    <button class="settings-btn" id="saveSettingsBtn" title="Save current settings">
+                        💾 Save Settings
+                    </button>
+                    <button class="settings-btn" id="loadSettingsBtn" title="Load saved settings">
+                        📁 Load Settings
+                    </button>
+                    <input type="file" id="settingsFileInput" accept=".json" style="display: none;">
+                </div>
+                
+                <div class="settings-info" id="settingsInfo">
+                    Settings will be saved to the settings folder in the app directory
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <div class="control-header">
+                    <h2>⚙️ Generation Settings</h2>
+                </div>
+                
+                <div class="form-content">
+                <form id="generationForm">
+                    <div class="form-group">
+                        <label for="model">Model:</label>
+                        <select id="model" name="model" required>
+                            <option value="">Select a model...</option>
+                            {% for model in models %}
+                            <option value="{{ model.path }}" data-size="{{ model.size_mb }}" data-type="{{ model.type }}">
+                                {{ model.name }} ({{ model.size_mb }}MB) - {{ model.type.upper() }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="prompt">Prompt:</label>
+                        <textarea id="prompt" name="prompt" placeholder="Enter your image prompt here..." required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sampling_method">Sampling Method:</label>
+                        <select id="sampling_method" name="sampling_method">
+                            <option value="Euler A">Euler A - Fast, artistic, dreamy</option>
+                            <option value="Euler">Euler - Good for SDXL, balanced quality</option>
+                            <option value="DPM++ 2M Karras">DPM++ 2M Karras - High quality, detailed, popular</option>
+                            <option value="DPM++ SDE Karras">DPM++ SDE Karras - Photorealistic, portraits</option>
+                            <option value="Heun">Heun - Sharp, detailed, lower steps</option>
+                            <option value="DDIM">DDIM - Fastest, consistent, testing</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cfg_scale">CFG Scale: <span id="cfg_value">7.5</span></label>
+                        <div class="slider-container">
+                            <input type="range" id="cfg_scale" name="cfg_scale" min="1" max="20" step="0.1" value="7.5" class="slider">
+                            <div class="slider-value" id="cfg_display">7.5</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="num_inference_steps">Inference Steps: <span id="steps_value">20</span></label>
+                        <div class="slider-container">
+                            <input type="range" id="num_inference_steps" name="num_inference_steps" min="1" max="100" step="1" value="20" class="slider">
+                            <div class="slider-value" id="steps_display">20</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="width">Width: <span id="width_value">512</span></label>
+                        <div class="slider-container">
+                            <input type="range" id="width" name="width" min="256" max="1024" step="64" value="512" class="slider">
+                            <div class="slider-value" id="width_display">512</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="height">Height: <span id="height_value">512</span></label>
+                        <div class="slider-container">
+                            <input type="range" id="height" name="height" min="256" max="1024" step="64" value="512" class="slider">
+                            <div class="slider-value" id="height_display">512</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="num_images">Number of Images:</label>
+                        <select id="num_images" name="num_images">
+                            <option value="1">1 Image</option>
+                            <option value="5">5 Images</option>
+                            <option value="10">10 Images</option>
+                            <option value="20">20 Images</option>
+                            <option value="50">50 Images</option>
+                            <option value="100">100 Images</option>
+                            <option value="500">500 Images</option>
+                            <option value="1000">1000 Images</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="seed">Seed (optional):</label>
+                        <input type="number" id="seed" name="seed" placeholder="Leave empty for random">
+                    </div>
+
+                    <div class="settings-preview">
+                        <h4>📋 Current Settings Preview</h4>
+                        <div class="settings-grid">
+                            <div class="setting-item">
+                                <span class="setting-label">CFG Scale:</span>
+                                <span class="setting-value" id="preview_cfg">7.5</span>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label">Steps:</span>
+                                <span class="setting-value" id="preview_steps">20</span>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label">Size:</span>
+                                <span class="setting-value" id="preview_size">512×512</span>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label">Method:</span>
+                                <span class="setting-value" id="preview_method">DPM++ 2M Karras</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button type="submit" class="button" id="generateBtn">
+                            🎨 Generate Images
+                        </button>
+                        <button type="button" class="button stop-btn" id="stopBtn" style="display: inline-block !important; background-color: #bdc3c7 !important; color: #7f8c8d; cursor: not-allowed;" disabled>
+                            ⏹️ STOP GENERATION
+                        </button>
+                    </div>
+                </form>
+                </div>
+
+            </div>
+
+            <div class="results-panel">
+                <div class="results-header">
+                    <h2>🖼️ Generated Images</h2>
+                </div>
+                <div class="results-content">
+                    <div class="scroll-indicator" id="scrollIndicator" style="display: none;">
+                        <span>Scroll to see more images</span>
+                        <div class="scroll-arrow">↓</div>
+                    </div>
+                    <div id="loading" class="loading">
+                        <div class="spinner"></div>
+                        <p>Generating images... This may take a moment.</p>
+                    </div>
+                    <div id="results" class="results"></div>
+                    <div id="messages"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fullscreen Image Modal -->
+    <div id="imageModal" class="image-modal">
+        <span class="image-modal-close">&times;</span>
+        <img class="image-modal-content" id="modalImage">
+        <div class="image-modal-info" id="modalInfo">
+            <div class="image-modal-filename" id="modalFilename"></div>
+            <div class="image-modal-details" id="modalDetails"></div>
+        </div>
+    </div>
+
+    <script>
+        // Update slider values in real-time
+        function updateSliderValue(sliderId, displayId, valueId) {
+            const slider = document.getElementById(sliderId);
+            const display = document.getElementById(displayId);
+            const value = document.getElementById(valueId);
+            
+            slider.addEventListener('input', function() {
+                display.textContent = this.value;
+                if (value) value.textContent = this.value;
+            });
+        }
+
+        // Initialize all sliders
+        updateSliderValue('cfg_scale', 'cfg_display', 'cfg_value');
+        updateSliderValue('num_inference_steps', 'steps_display', 'steps_value');
+        updateSliderValue('width', 'width_display', 'width_value');
+        updateSliderValue('height', 'height_display', 'height_value');
+
+        // Update settings preview
+        function updatePreview() {
+            document.getElementById('preview_cfg').textContent = document.getElementById('cfg_scale').value;
+            document.getElementById('preview_steps').textContent = document.getElementById('num_inference_steps').value;
+            document.getElementById('preview_size').textContent = 
+                document.getElementById('width').value + '×' + document.getElementById('height').value;
+            document.getElementById('preview_method').textContent = document.getElementById('sampling_method').value;
+        }
+
+        // Add event listeners for preview updates
+        ['cfg_scale', 'num_inference_steps', 'width', 'height', 'sampling_method'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updatePreview);
+        });
+
+        // Handle model type changes for dimensions
+        function updateDimensionsForModel() {
+            const modelSelect = document.getElementById('model');
+            const widthSlider = document.getElementById('width');
+            const heightSlider = document.getElementById('height');
+            const widthDisplay = document.getElementById('width_display');
+            const heightDisplay = document.getElementById('height_display');
+            const widthValue = document.getElementById('width_value');
+            const heightValue = document.getElementById('height_value');
+            
+            const selectedOption = modelSelect.options[modelSelect.selectedIndex];
+            if (selectedOption && selectedOption.dataset.type) {
+                const modelType = selectedOption.dataset.type;
+                
+                if (modelType === 'sdxl') {
+                    // SDXL default is 1024x1024
+                    widthSlider.value = 1024;
+                    heightSlider.value = 1024;
+                    widthSlider.max = 2048; // SDXL can go higher
+                    heightSlider.max = 2048;
+                    widthSlider.min = 512; // SDXL minimum
+                    heightSlider.min = 512;
+                } else {
+                    // SD 1.5 default is 512x512
+                    widthSlider.value = 512;
+                    heightSlider.value = 512;
+                    widthSlider.max = 1024; // SD 1.5 max
+                    heightSlider.max = 1024;
+                    widthSlider.min = 256; // SD 1.5 minimum
+                    heightSlider.min = 256;
+                }
+                
+                // Update displays
+                widthDisplay.textContent = widthSlider.value;
+                heightDisplay.textContent = heightSlider.value;
+                widthValue.textContent = widthSlider.value;
+                heightValue.textContent = heightSlider.value;
+                
+                updatePreview();
+            }
+        }
+
+        // Add event listener for model changes
+        document.getElementById('model').addEventListener('change', updateDimensionsForModel);
+
+
+        // Form submission
+        document.getElementById('generationForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = Object.fromEntries(formData.entries());
+            
+            // Map model field to model_path for backend
+            data.model_path = data.model;
+            delete data.model;
+            
+            // Convert numeric values
+            data.cfg_scale = parseFloat(data.cfg_scale);
+            data.width = parseInt(data.width);
+            data.height = parseInt(data.height);
+            data.num_inference_steps = parseInt(data.num_inference_steps);
+            data.num_images = parseInt(data.num_images);
+            data.seed = data.seed ? parseInt(data.seed) : null;
+            
+            // Show loading and progress indicators
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('messages').innerHTML = '';
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('stopBtn').style.backgroundColor = '';
+            document.getElementById('stopBtn').style.color = '';
+            document.getElementById('stopBtn').style.cursor = 'pointer';
+            
+            // Show progress indicators for multiple images
+            if (data.num_images > 1) {
+                for (let i = 1; i <= data.num_images; i++) {
+                    showImageProgress(i, data.num_images);
+                }
+            }
+            
+            try {
+                if (data.num_images === 1) {
+                    // Single image - use regular fetch
+                    const response = await fetch('/api/generate', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(data)
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        document.getElementById('loading').style.display = 'none';
+                        displaySingleImage(result.image, 0);
+                        showMessage(`Successfully generated image in ${result.total_time}s`, 'success');
+                    } else {
+                        showMessage(`Error: ${result.error}`, 'error');
+                    }
+                } else {
+                    // Multiple images - use streaming
+                    await streamImages(data);
+                }
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('generateBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('stopBtn').style.backgroundColor = '#bdc3c7';
+                document.getElementById('stopBtn').style.color = '#7f8c8d';
+                document.getElementById('stopBtn').style.cursor = 'not-allowed';
+            }
+        });
+
+        async function streamImages(data) {
+            return new Promise((resolve, reject) => {
+                // Create AbortController for stopping generation
+                currentGenerationController = new AbortController();
+                
+                // Use fetch with streaming
+                fetch('/api/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data),
+                    signal: currentGenerationController.signal
+                }).then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+                    
+                    function readStream() {
+                        reader.read().then(({ done, value }) => {
+                            if (done) {
+                                resolve();
+                                return;
+                            }
+                            
+                            buffer += decoder.decode(value, { stream: true });
+                            const lines = buffer.split('\n');
+                            buffer = lines.pop(); // Keep incomplete line in buffer
+                            
+                            for (const line of lines) {
+                                if (line.startsWith('data: ')) {
+                                    try {
+                                        const jsonData = JSON.parse(line.slice(6));
+                                        
+                                        if (jsonData.error) {
+                                            showMessage(`Error: ${jsonData.error}`, 'error');
+                                            reject(new Error(jsonData.error));
+                                            return;
+                                        }
+                                        
+                                        if (jsonData.complete) {
+                                            showMessage(`Successfully generated ${data.num_images} image(s) in ${jsonData.total_time}s`, 'success');
+                                            resolve();
+                                            return;
+                                        }
+                                        
+                                        if (jsonData.stopped) {
+                                            console.log('Generation stopped by server');
+                                            resolve();
+                                            return;
+                                        }
+                                        
+                                        if (jsonData.image_base64) {
+                                            // Remove progress indicator and show image
+                                            removeImageProgress(jsonData.image_number);
+                                            displaySingleImage(jsonData, jsonData.image_number - 1);
+                                        }
+                                    } catch (e) {
+                                        console.error('Error parsing stream data:', e);
+                                    }
+                                }
+                            }
+                            
+                            readStream();
+                        }).catch(reject);
+                    }
+                    
+                    readStream();
+                }).catch(error => {
+                    if (error.name === 'AbortError') {
+                        console.log('Generation aborted by user');
+                        resolve(); // Don't treat abort as an error
+                    } else {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        function displayResults(images) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+            
+            images.forEach((image, index) => {
+                displaySingleImage(image, index);
+            });
+        }
+
+        function displaySingleImage(image, index) {
+            const resultsDiv = document.getElementById('results');
+            const resultItem = document.createElement('div');
+            resultItem.className = 'result-item';
+            resultItem.id = `image-${image.image_number || (index + 1)}`;
+            resultItem.innerHTML = `
+                <img src="data:image/png;base64,${image.image_base64}" alt="Generated image ${image.image_number || (index + 1)}" class="result-image" onclick="openModal('${image.image_base64}', '${image.filename}', ${JSON.stringify(image).replace(/"/g, '&quot;')})">
+                <div class="result-info">
+                    <div class="result-filename">${image.filename}</div>
+                    <div class="result-details">
+                        <strong>Seed:</strong> ${image.seed}<br>
+                        <strong>Time:</strong> ${image.generation_time}s<br>
+                        <strong>CFG:</strong> ${image.settings.cfg_scale} | 
+                        <strong>Steps:</strong> ${image.settings.num_inference_steps}<br>
+                        <strong>Size:</strong> ${image.settings.width}×${image.settings.height}
+                    </div>
+                </div>
+            `;
+            
+            // Remove any existing image with the same number
+            const existingImage = document.getElementById(`image-${image.image_number || (index + 1)}`);
+            if (existingImage) {
+                existingImage.remove();
+            }
+            
+            // Insert at the correct position based on image number
+            const imageNumber = image.image_number || (index + 1);
+            const allItems = resultsDiv.querySelectorAll('.result-item, .image-progress');
+            
+            if (imageNumber === 1) {
+                // First image goes at the top
+                resultsDiv.insertBefore(resultItem, resultsDiv.firstChild);
+            } else {
+                // Find the correct position to insert
+                let insertBefore = null;
+                for (let existingItem of allItems) {
+                    const existingId = existingItem.id;
+                    let existingImageNumber;
+                    
+                    if (existingId.startsWith('image-')) {
+                        existingImageNumber = parseInt(existingId.split('-')[1]);
+                    } else if (existingId.startsWith('progress-')) {
+                        existingImageNumber = parseInt(existingId.split('-')[1]);
+                    }
+                    
+                    if (existingImageNumber > imageNumber) {
+                        insertBefore = existingItem;
+                        break;
+                    }
+                }
+                
+                if (insertBefore) {
+                    resultsDiv.insertBefore(resultItem, insertBefore);
+                } else {
+                    resultsDiv.appendChild(resultItem);
+                }
+            }
+        }
+
+        function showImageProgress(imageNumber, totalImages) {
+            const resultsDiv = document.getElementById('results');
+            const progressItem = document.createElement('div');
+            progressItem.className = 'image-progress';
+            progressItem.id = `progress-${imageNumber}`;
+            progressItem.innerHTML = `
+                <div class="spinner"></div>
+                <div class="image-progress-text">Generating image ${imageNumber} of ${totalImages}...</div>
+            `;
+            
+            // Insert progress indicators in correct order
+            if (imageNumber === 1) {
+                resultsDiv.insertBefore(progressItem, resultsDiv.firstChild);
+            } else {
+                // Find the correct position to insert
+                let insertBefore = null;
+                const existingItems = resultsDiv.querySelectorAll('.image-progress, .result-item');
+                for (let existingItem of existingItems) {
+                    const existingId = existingItem.id;
+                    if (existingId.startsWith('progress-')) {
+                        const existingImageNumber = parseInt(existingId.split('-')[1]);
+                        if (existingImageNumber > imageNumber) {
+                            insertBefore = existingItem;
+                            break;
+                        }
+                    } else if (existingId.startsWith('image-')) {
+                        const existingImageNumber = parseInt(existingId.split('-')[1]);
+                        if (existingImageNumber > imageNumber) {
+                            insertBefore = existingItem;
+                            break;
+                        }
+                    }
+                }
+                
+                if (insertBefore) {
+                    resultsDiv.insertBefore(progressItem, insertBefore);
+                } else {
+                    resultsDiv.appendChild(progressItem);
+                }
+            }
+        }
+
+        function removeImageProgress(imageNumber) {
+            const progressItem = document.getElementById(`progress-${imageNumber}`);
+            if (progressItem) {
+                progressItem.remove();
+            }
+        }
+
+        // Fullscreen modal functions
+        function openModal(imageBase64, filename, imageData) {
+            const modal = document.getElementById('imageModal');
+            const modalImg = document.getElementById('modalImage');
+            const modalFilename = document.getElementById('modalFilename');
+            const modalDetails = document.getElementById('modalDetails');
+            
+            modalImg.src = `data:image/png;base64,${imageBase64}`;
+            modalFilename.textContent = filename;
+            modalDetails.innerHTML = `
+                <strong>Seed:</strong> ${imageData.seed}<br>
+                <strong>Generation Time:</strong> ${imageData.generation_time}s<br>
+                <strong>CFG Scale:</strong> ${imageData.settings.cfg_scale}<br>
+                <strong>Steps:</strong> ${imageData.settings.num_inference_steps}<br>
+                <strong>Size:</strong> ${imageData.settings.width}×${imageData.settings.height}<br>
+                <strong>Method:</strong> ${imageData.settings.sampling_method}
+            `;
+            
+            modal.style.display = 'block';
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('imageModal');
+            modal.style.display = 'none';
+        }
+
+        // Close modal when clicking outside the image
+        window.onclick = function(event) {
+            const modal = document.getElementById('imageModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+
+        function showMessage(message, type) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type;
+            messageDiv.textContent = message;
+            messagesDiv.appendChild(messageDiv);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.parentNode.removeChild(messageDiv);
+                }
+            }, 5000);
+        }
+
+        // Initialize preview
+        updatePreview();
+
+        // Add close button event listener
+        document.querySelector('.image-modal-close').addEventListener('click', closeModal);
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeModal();
+            }
+        });
+
+        // Handle scroll indicator
+        function updateScrollIndicator() {
+            const resultsContent = document.querySelector('.results-content');
+            const scrollIndicator = document.getElementById('scrollIndicator');
+            const results = document.getElementById('results');
+            
+            if (results.children.length > 6) { // Show indicator if more than 6 images
+                scrollIndicator.style.display = 'flex';
+                
+                // Hide indicator when scrolled to bottom
+                resultsContent.addEventListener('scroll', function() {
+                    const isAtBottom = resultsContent.scrollTop + resultsContent.clientHeight >= resultsContent.scrollHeight - 10;
+                    if (isAtBottom) {
+                        scrollIndicator.style.display = 'none';
+                    } else {
+                        scrollIndicator.style.display = 'flex';
+                    }
+                });
+            } else {
+                scrollIndicator.style.display = 'none';
+            }
+        }
+
+        // Update scroll indicator when images are added
+        const originalDisplaySingleImage = displaySingleImage;
+        displaySingleImage = function(image, index) {
+            originalDisplaySingleImage(image, index);
+            updateScrollIndicator();
+        };
+
+        // Settings save/load functionality
+        function saveSettings() {
+            const settings = {
+                model: document.getElementById('model').value,
+                prompt: document.getElementById('prompt').value,
+                sampling_method: document.getElementById('sampling_method').value,
+                cfg_scale: parseFloat(document.getElementById('cfg_scale').value),
+                width: parseInt(document.getElementById('width').value),
+                height: parseInt(document.getElementById('height').value),
+                num_inference_steps: parseInt(document.getElementById('num_inference_steps').value),
+                num_images: parseInt(document.getElementById('num_images').value),
+                seed: document.getElementById('seed').value || null,
+                timestamp: new Date().toISOString()
+            };
+
+            // Ask user for filename
+            const defaultName = `settings-${new Date().toISOString().split('T')[0]}.json`;
+            const filename = prompt('Enter filename for settings:', defaultName);
+            
+            if (!filename) {
+                return; // User cancelled
+            }
+            
+            // Ensure .json extension
+            const finalFilename = filename.endsWith('.json') ? filename : `${filename}.json`;
+            
+            // Send to server to save
+            fetch('/api/save-settings', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    filename: finalFilename,
+                    settings: settings
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (!data.success) {
+                    showMessage(`Error saving settings: ${data.error}`, 'error');
+                }
+            })
+            .catch(error => {
+                showMessage(`Error saving settings: ${error.message}`, 'error');
+            });
+        }
+
+        function loadSettings() {
+            // Show native file dialog
+            document.getElementById('settingsFileInput').click();
+        }
+
+
+
+
+        function applySettings(settings) {
+            // Apply settings to form
+            document.getElementById('model').value = settings.model || '';
+            document.getElementById('prompt').value = settings.prompt || '';
+            document.getElementById('sampling_method').value = settings.sampling_method || 'DPM++ 2M Karras';
+            document.getElementById('cfg_scale').value = settings.cfg_scale || 7.5;
+            document.getElementById('width').value = settings.width || 512;
+            document.getElementById('height').value = settings.height || 512;
+            document.getElementById('num_inference_steps').value = settings.num_inference_steps || 20;
+            document.getElementById('num_images').value = settings.num_images || 1;
+            document.getElementById('seed').value = settings.seed || '';
+            
+            // Trigger input events to update displays
+            ['cfg_scale', 'width', 'height', 'num_inference_steps', 'sampling_method'].forEach(id => {
+                document.getElementById(id).dispatchEvent(new Event('input'));
+            });
+            
+            // Update all display values
+            document.getElementById('cfg_display').textContent = settings.cfg_scale || 7.5;
+            document.getElementById('width_display').textContent = settings.width || 512;
+            document.getElementById('height_display').textContent = settings.height || 512;
+            document.getElementById('steps_display').textContent = settings.num_inference_steps || 20;
+            
+            updatePreview();
+        }
+
+        function loadSettingsFromFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const settings = JSON.parse(e.target.result);
+                    applySettings(settings);
+                } catch (error) {
+                    showMessage('Error loading settings: Invalid file format', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Event listeners for settings buttons
+        document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+        document.getElementById('loadSettingsBtn').addEventListener('click', loadSettings);
+        document.getElementById('settingsFileInput').addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                loadSettingsFromFile(e.target.files[0]);
+            }
+        });
+
+        // Stop button event listener
+        const stopBtn = document.getElementById('stopBtn');
+        console.log('Stop button found:', stopBtn);
+        if (stopBtn) {
+            stopBtn.addEventListener('click', function() {
+                console.log('Stop button clicked!');
+                stopGeneration();
+            });
+        } else {
+            console.error('Stop button not found!');
+        }
+
+        // Global variable to track generation state
+        let currentGenerationController = null;
+
+        function stopGeneration() {
+            if (currentGenerationController) {
+                currentGenerationController.abort();
+                currentGenerationController = null;
+            }
+            
+            // Call backend to stop generation
+            const prompt = document.getElementById('prompt').value;
+            fetch('/api/stop-generation', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ prompt: prompt })
+            }).catch(error => {
+                console.log('Stop request failed:', error);
+            });
+            
+            // Hide loading and show stop message
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('generateBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('stopBtn').style.backgroundColor = '#bdc3c7';
+            document.getElementById('stopBtn').style.color = '#7f8c8d';
+            document.getElementById('stopBtn').style.cursor = 'not-allowed';
+            
+            showMessage('Generation stopped by user', 'info');
+        }
+    </script>
+</body>
+</html>
